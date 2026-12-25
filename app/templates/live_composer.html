@@ -27,7 +27,15 @@
         <label><input type="radio" name="chart" value="pie"><span><svg class="shape" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10H12Z" opacity=".55"/><path d="M14 0v10h10A10 10 0 0 0 14 0Z"/></svg> {{ _("Pie chart") }}</span></label>
       </div>
     </div>
-    <p class="muted small" id="c-text-note" hidden>{{ _("Each student can send up to 3 short answers. Similar answers are grouped, and the more often an answer is given, the bigger it shows.") }}</p>
+    <p class="muted small" id="c-text-note" hidden>{{ _("Similar answers are grouped, and the more often an answer is given, the bigger it shows.") }}</p>
+    <label class="c-timer"><span>⏱ {{ _("Time limit") }}</span>
+      <select name="seconds" id="c-seconds">
+        <option value="0">{{ _("No time limit") }}</option>
+        {% for s in (10, 15, 20, 30, 45) %}<option value="{{ s }}">{{ _("{n} s", n=s) }}</option>{% endfor %}
+        {% for m in (1, 2, 3, 5) %}<option value="{{ m * 60 }}">{{ _("{n} min", n=m) }}</option>{% endfor %}
+      </select>
+    </label>
+    <p class="muted small">{{ _("Each student answers once and can't change the answer. When the time is up, answers close by themselves.") }}</p>
     <p class="muted small">{{ _("Answers are shown without names and are not saved.") }}</p>
     <p class="error" id="c-error" hidden></p>
     <div class="c-actions">

@@ -1,5 +1,15 @@
 # Handover
 
+## 25.12.2026 (OpenBot Code Desk)
+
+- **0.4.0 pushed to `main` and `dev` (tag v0.4.0), not deployed.** Ask the class: one answer per student (vote =
+  tap + **Send**, then locked; one short answer instead of up to 3), and an optional time limit per question
+  (10 s – 5 min, countdown on the screen and phones, closes by itself; Reopen drops the limit). No database change.
+- Checked: pytest (28) and a headless-browser run of teacher screen + two phones. Not yet seen on a real projector
+  or real phones on campus Wi-Fi.
+- Deploy as below. A restart clears any running question or break, so not during class. No GitHub release page was
+  made for v0.4.0 (only the tag).
+
 ## 27.11.2026
 
 - **0.3.0 released** (GitHub release v0.3.0) and deployed on eng-ai. **Break timer**: ☕ Break on the attendance list (pops up over the list, not the class screen),

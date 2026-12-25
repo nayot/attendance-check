@@ -13,6 +13,9 @@
   let act = null;        // current activity results
   let built = "";        // key of the chart structure in the DOM
   let qrLoaded = false;
+  let skew = 0;          // server clock minus this computer's clock, in ms
+  let refetched = false; // asked the server once after the countdown reached zero
+  let openNow = false;   // answers open right now (false once the time is up)
 
   async function post(path, body) {
     const res = await fetch(`${base}/sessions/${sid}/live${path}`, {
@@ -52,9 +55,9 @@
     $("live-question").textContent = a.question;
     $("live-question").hidden = !a.question;
     $("live-people").textContent = a.people;
-    $("live-state").textContent = a.open ? t("Answers open") : t("Answers closed");
-    $("live-state").className = `live-state ${a.open ? "open" : "closed"}`;
-    $("btn-live-open").textContent = a.open ? "❚❚ " + t("Stop answers") : "▶ " + t("Reopen answers");
+    skew = a.now * 1000 - Date.now();
+    refetched = false;
+    showState();
     $("chart-toggle").hidden = a.kind !== "vote";
     $("btn-bar").classList.toggle("on", a.chart === "bar");
     $("btn-pie").classList.toggle("on", a.chart === "pie");
@@ -62,6 +65,34 @@
     if (a.kind === "vote") a.chart === "pie" ? pie(a) : bars(a);
     else cloud(a);
   }
+
+  // ---- Time limit -------------------------------------------------------
+  // The server holds the end time; this screen counts down with the server's clock. Nothing is
+  // published when the time runs out, so the screen closes the question itself and then asks the
+  // server once for the final state.
+
+  function clock(ms) {
+    const s = Math.ceil(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  }
+
+  function showState() {
+    const a = act;
+    if (!a) return;
+    const left = a.ends_at && a.open ? a.ends_at * 1000 - (Date.now() + skew) : null;
+    const timeUp = a.time_up || (left !== null && left <= 0);
+    const open = a.open && !timeUp;
+    openNow = open;
+    $("live-timer").hidden = left === null && !timeUp;
+    $("live-timer").textContent = clock(Math.max(0, left ?? 0));
+    $("live-timer").classList.toggle("soon", open && left !== null && left <= 5000);
+    $("live-state").textContent = open ? t("Answers open") : timeUp ? t("Time's up") : t("Answers closed");
+    $("live-state").className = `live-state ${open ? "open" : "closed"}`;
+    $("btn-live-open").textContent = open ? "❚❚ " + t("Stop answers") : "▶ " + t("Reopen answers");
+    if (timeUp && a.open && !a.time_up && !refetched) { refetched = true; load(); }
+  }
+
+  setInterval(showState, 250);
 
   const pct = (n, total) => (total ? Math.round((n / total) * 100) : 0);
 
@@ -202,7 +233,7 @@
   $("btn-live").onclick = () => window.LiveComposer.open(act && act.kind);
   $("btn-bar").onclick = () => act_("/bar");
   $("btn-pie").onclick = () => act_("/pie");
-  $("btn-live-open").onclick = () => act_(act && act.open ? "/close" : "/open");
+  $("btn-live-open").onclick = () => act_(openNow ? "/close" : "/open");
   // Ending a question goes back to the attendance list, not the check-in QR code.
   $("btn-live-stop").onclick = () => post("/stop").then(() => { location.href = `${base}/sessions/${sid}/report`; },
                                                        (err) => alert(err.message));

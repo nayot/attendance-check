@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 — 2026-12-25
+
+- **One answer per student.** In **Ask the class**, a vote or a short answer can be sent once and can't be changed
+  or sent again (before, a vote could be changed until answers stopped, and up to 3 short answers were allowed).
+  On the phone a vote is a tap on a choice, then **Send**, so a mis-tap can still be fixed before sending. The
+  server refuses a second answer, also from another device, and **Reopen answers** doesn't unlock students who
+  already answered.
+- **Time limit per question** (optional, off by default): 10 s to 5 min in the **Ask the class** dialog, which
+  remembers the last choice. The class screen and the phones count down with the server's clock, and answers close
+  by themselves at zero (**Time's up**). **Stop answers** closes early; **Reopen answers** opens again without a time
+  limit. Still held in memory only: nothing is saved.
+
 ## 0.3.0 — 2026-11-27
 
 - **Break timer.** **☕ Break** on the attendance list starts a countdown (5, 10, 15, 20 minutes or any length up to

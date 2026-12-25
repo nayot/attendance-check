@@ -277,8 +277,13 @@ TH = {
     "Show results as": "แสดงผลเป็น",
     "Bar chart": "กราฟแท่ง",
     "Pie chart": "กราฟวงกลม",
-    "Each student can send up to 3 short answers. Similar answers are grouped, and the more often an answer is given, the bigger it shows.":
-        "นักศึกษาส่งคำตอบสั้นได้คนละไม่เกิน 3 คำตอบ คำตอบที่คล้ายกันจะรวมกลุ่มกัน และคำตอบที่มีคนตอบมากจะแสดงตัวใหญ่ขึ้น",
+    "Similar answers are grouped, and the more often an answer is given, the bigger it shows.":
+        "คำตอบที่คล้ายกันจะรวมกลุ่มกัน และคำตอบที่มีคนตอบมากจะแสดงตัวใหญ่ขึ้น",
+    "Time limit": "จำกัดเวลา",
+    "No time limit": "ไม่จำกัดเวลา",
+    "{n} s": "{n} วินาที",
+    "Each student answers once and can't change the answer. When the time is up, answers close by themselves.":
+        "นักศึกษาตอบได้คนละหนึ่งครั้งและเปลี่ยนคำตอบไม่ได้ เมื่อหมดเวลา ระบบจะปิดรับคำตอบเอง",
     "Answers are shown without names and are not saved.": "คำตอบแสดงโดยไม่มีชื่อ และไม่มีการบันทึกไว้",
     "Cancel": "ยกเลิก",
     "Start": "เริ่ม",
@@ -294,18 +299,21 @@ TH = {
     "False": "ผิด",
     "Choice {n}": "ตัวเลือกที่ {n}",
     "Voting is closed.": "ปิดโหวตแล้ว",
-    "Vote sent. You can change it until voting closes.": "ส่งโหวตแล้ว เปลี่ยนได้จนกว่าจะปิดโหวต",
+    "Vote sent. Thanks!": "ส่งโหวตแล้ว ขอบคุณ!",
+    "Tap Send to confirm. You can't change it after.": "กด ส่ง เพื่อยืนยัน ส่งแล้วเปลี่ยนไม่ได้",
     "Tap your answer": "แตะคำตอบของคุณ",
-    "You can send {n} more": "ส่งได้อีก {n} คำตอบ",
+    "One answer each. You can't change it after you send.": "ตอบได้คนละหนึ่งครั้ง ส่งแล้วแก้ไม่ได้",
     "Answers are closed.": "ปิดรับคำตอบแล้ว",
-    "Thanks! All your answers are in.": "ขอบคุณ! ส่งคำตอบครบแล้ว",
-    "Sent! Add another if you like.": "ส่งแล้ว! เพิ่มคำตอบได้อีก",
+    "Answer sent. Thanks!": "ส่งคำตอบแล้ว ขอบคุณ!",
+    "Time's up": "หมดเวลา",
+    "Time's up.": "หมดเวลาแล้ว",
     "No connection. Try again.": "ไม่มีการเชื่อมต่อ ลองอีกครั้ง",
     "Unknown activity type.": "ไม่รู้จักประเภทกิจกรรมนี้",
     "A vote needs at least two choices.": "การโหวตต้องมีอย่างน้อยสองตัวเลือก",
     "Unknown choice.": "ไม่มีตัวเลือกนี้",
     "Type an answer first.": "กรุณาพิมพ์คำตอบก่อน",
-    "You have sent the most answers allowed.": "คุณส่งคำตอบครบจำนวนที่กำหนดแล้ว",
+    "You have already answered.": "คุณตอบไปแล้ว",
+    "A time limit is 5 seconds to 10 minutes.": "เวลาที่จำกัดต้องอยู่ระหว่าง 5 วินาทีถึง 10 นาที",
     "This question has ended.": "คำถามนี้จบแล้ว",
     "This link is not valid.": "ลิงก์นี้ใช้ไม่ได้",
     "Please sign in again.": "กรุณาเข้าสู่ระบบอีกครั้ง",
@@ -384,13 +392,14 @@ DISPLAY_STRINGS = [
     # static/display-live.js
     "Ask the class", "New question", "Vote", "Short answer", "Answers open", "Answers closed", "Stop answers",
     "Reopen answers", "votes", "Answers will appear here", "Yes", "No", "True", "False", "Remove", "Choice {n}",
+    "Time's up",
     # static/break-timer.js (attendance list)
     "Break", "Break is over", "Please take your seats", "Back at {time}",
 ]
 
 # Strings used by static/live.js (the student answer page).
 LIVE_STRINGS = [
-    "Vote", "Short answer", "Voting is closed.", "Vote sent. You can change it until voting closes.",
-    "Tap your answer", "You can send {n} more", "Answers are closed.", "Thanks! All your answers are in.",
-    "Sent! Add another if you like.", "No connection. Try again.", "Answer the question your teacher asks.",
+    "Vote", "Short answer", "Voting is closed.", "Vote sent. Thanks!", "Tap Send to confirm. You can't change it after.",
+    "Tap your answer", "One answer each. You can't change it after you send.", "Answers are closed.",
+    "Answer sent. Thanks!", "Time's up", "No connection. Try again.", "Answer the question your teacher asks.",
 ]

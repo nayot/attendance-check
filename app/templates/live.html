@@ -19,10 +19,12 @@
   </section>
 
   <section id="v-question" hidden>
+    <span class="q-timer" id="q-timer" role="timer" hidden></span>
     <div class="live-q-kind" id="q-kind"></div>
     <h1 class="live-question" id="q-text"></h1>
     <div class="live-status" id="q-status" role="status" aria-live="polite"></div>
     <div class="vote-tiles" id="q-options"></div>
+    <button type="button" class="large vote-send" id="q-vote-send" hidden>{{ _("Send") }}</button>
     <form class="answer-form" id="q-form" hidden>
       <input id="q-input" autocomplete="off" enterkeyhint="send" placeholder="{{ _('Type a short answer') }}">
       <div class="answer-row">

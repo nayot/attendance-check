@@ -6,6 +6,7 @@ window.LiveComposer = (() => {
   const { COLORS, shape, t } = window.LiveKit;
   const $ = (id) => document.getElementById(id);
   const form = $("composer-form");
+  const TIMER_KEY = "attendance.liveSeconds";
   const FILLS = {
     yesno: [t("Yes"), t("No")],
     tf: [t("True"), t("False")],
@@ -54,6 +55,9 @@ window.LiveComposer = (() => {
     form.question.value = "";
     setOptions(["", "", "", ""]);
     $("c-error").hidden = true;
+    // Keep the last time limit: a teacher usually gives every question the same time.
+    try { form.seconds.value = localStorage.getItem(TIMER_KEY) || "0"; } catch (e) { /* storage blocked */ }
+    if (form.seconds.selectedIndex < 0) form.seconds.value = "0";
     syncKind();
     dlg.showModal();
     form.question.focus();
@@ -85,6 +89,7 @@ window.LiveComposer = (() => {
       return;
     }
     const data = await res.json();
+    try { localStorage.setItem(TIMER_KEY, form.seconds.value); } catch (e) { /* storage blocked */ }
     dlg.close();
     window.dispatchEvent(new CustomEvent("live-started", { detail: data }));
   };

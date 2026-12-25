@@ -3,6 +3,10 @@
 Nothing here is stored in the database. Each running session holds at most one
 activity in memory; it disappears when the teacher ends it, closes the session
 or the server restarts. Run a single worker (the default in the Docker image).
+
+Each student answers once: a vote or a short answer, once sent, can't be changed
+or sent again. A question may have a time limit; the server keeps the end time
+and refuses answers after it, so no background timer is needed.
 """
 
 import re
@@ -17,7 +21,8 @@ MAX_OPTIONS = 8
 MAX_OPTION_LEN = 80
 MAX_QUESTION_LEN = 200
 MAX_ANSWER_LEN = 60
-MAX_ANSWERS_PER_STUDENT = 3
+MIN_SECONDS = 5           # time limit per question; 0 means none
+MAX_SECONDS = 600
 
 _ZERO_WIDTH = re.compile("[​-‍⁠﻿]")
 _DIGITS = re.compile(r"\d+")
@@ -31,10 +36,20 @@ class Activity:
     options: list[str]
     chart: str = "bar"
     open: bool = True
-    started_at: float = field(default_factory=time.time)
+    started_at: float = field(default_factory=lambda: time.time())
     votes: dict[str, int] = field(default_factory=dict)            # email -> option index
-    answers: dict[str, list[str]] = field(default_factory=dict)    # email -> answers, oldest first
+    answers: dict[str, str] = field(default_factory=dict)          # email -> short answer
     rev: int = 0                                                   # bumped on every change
+    seconds: int = 0                                               # time limit as set; 0 = none
+    ends_at: float | None = None                                   # when answers close by themselves
+
+    def is_open(self, now: float) -> bool:
+        return self.open and (self.ends_at is None or now < self.ends_at)
+
+    def _timing(self, now: float) -> dict:
+        # `now` lets screens and phones count down with the server's clock, not their own.
+        return {"open": self.is_open(now), "seconds": self.seconds, "ends_at": self.ends_at,
+                "time_up": self.open and self.ends_at is not None and now >= self.ends_at, "now": now}
 
     def results(self) -> dict:
         """What the class screen shows. Anonymous: no emails or names.
@@ -42,7 +57,7 @@ class Activity:
         Short answers come back as raw `_texts`; `finish()` groups them outside the lock.
         """
         data = {"id": self.id, "rev": self.rev, "kind": self.kind, "question": self.question, "chart": self.chart,
-                "open": self.open, "people": len(self.votes) if self.kind == "vote" else len(self.answers)}
+                "people": len(self.votes) if self.kind == "vote" else len(self.answers), **self._timing(time.time())}
         if self.kind == "vote":
             counts = [0] * len(self.options)
             for i in self.votes.values():
@@ -50,17 +65,16 @@ class Activity:
             data["options"] = [{"label": o, "count": c} for o, c in zip(self.options, counts)]
             data["total"] = sum(counts)
         else:
-            data["_texts"] = [a for answers in self.answers.values() for a in answers]
+            data["_texts"] = list(self.answers.values())
         return data
 
     def for_student(self, email: str) -> dict:
-        data = {"id": self.id, "kind": self.kind, "question": self.question, "open": self.open}
+        data = {"id": self.id, "kind": self.kind, "question": self.question, **self._timing(time.time())}
         if self.kind == "vote":
             data["options"] = self.options
             data["mine"] = self.votes.get(email)
         else:
-            data["mine"] = list(self.answers.get(email, []))
-            data["max_answers"] = MAX_ANSWERS_PER_STUDENT
+            data["mine"] = self.answers.get(email)
             data["max_len"] = MAX_ANSWER_LEN
         return data
 
@@ -72,9 +86,12 @@ class LiveStore:
         self._ended: set[int] = set()
         self._seq = 0
 
-    def start(self, session_id: int, kind: str, question: str, options: list[str], chart: str = "bar") -> dict:
+    def start(self, session_id: int, kind: str, question: str, options: list[str], chart: str = "bar",
+              seconds: int = 0) -> dict:
         if kind not in KINDS:
             raise ValueError("Unknown activity type.")
+        if seconds and not MIN_SECONDS <= seconds <= MAX_SECONDS:
+            raise ValueError("A time limit is 5 seconds to 10 minutes.")
         question = " ".join(question.split())[:MAX_QUESTION_LEN]  # optional: the teacher may just ask aloud
         options = [" ".join(o.split())[:MAX_OPTION_LEN] for o in options]
         options = [o for o in options if o][:MAX_OPTIONS]
@@ -84,6 +101,9 @@ class LiveStore:
             self._seq += 1
             act = Activity(self._seq, kind, question, options if kind == "vote" else [],
                            chart if chart in CHARTS else "bar")
+            if seconds:
+                act.seconds = seconds
+                act.ends_at = act.started_at + seconds
             self._activities[session_id] = act
             self._ended.discard(session_id)
             data = act.results()
@@ -101,7 +121,10 @@ class LiveStore:
             if act is None:
                 return None
             if open is not None:
+                # Stopping or reopening by hand ends the time limit: a reopened question stays
+                # open until the teacher stops it. Students who answered still can't answer again.
                 act.open = open
+                act.ends_at = None
             if chart in CHARTS:
                 act.chart = chart
             act.rev += 1
@@ -130,6 +153,8 @@ class LiveStore:
             act = self._check(session_id, activity_id, "vote")
             if not 0 <= option < len(act.options):
                 raise ValueError("Unknown choice.")
+            if email in act.votes:
+                raise ValueError("You have already answered.")
             act.votes[email] = option
             act.rev += 1
             data = act.results()
@@ -141,10 +166,9 @@ class LiveStore:
             raise ValueError("Type an answer first.")
         with self._lock:
             act = self._check(session_id, activity_id, "text")
-            mine = act.answers.setdefault(email, [])
-            if len(mine) >= MAX_ANSWERS_PER_STUDENT:
-                raise ValueError("You have sent the most answers allowed.")
-            mine.append(text)
+            if email in act.answers:
+                raise ValueError("You have already answered.")
+            act.answers[email] = text
             act.rev += 1
             data = act.results()
         return finish(data)
@@ -155,6 +179,8 @@ class LiveStore:
             raise ValueError("This question has ended.")
         if not act.open:
             raise ValueError("Answers are closed.")
+        if not act.is_open(time.time()):
+            raise ValueError("Time's up.")
         return act
 
 

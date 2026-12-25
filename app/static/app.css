@@ -240,6 +240,17 @@ button.ask:hover { background: linear-gradient(135deg, #5236c4, #1b64be); border
 .live-state.open::before { content: "●"; margin-right: .35rem; animation: blink 1.4s infinite; }
 .live-state.closed { background: #fde7e7; color: var(--bad); }
 @keyframes blink { 50% { opacity: .25; } }
+/* Time limit countdown: big on the class screen, a pill on phones. */
+.live-timer { font-size: 3rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: #3b2fa0; }
+.live-timer.soon { color: var(--bad); animation: blink 1s infinite; }
+.live-timer[hidden], .q-timer[hidden] { display: none; }
+.q-timer { float: right; font-weight: 800; font-variant-numeric: tabular-nums; padding: .15rem .7rem; border-radius: 99px;
+  background: #ebe7ff; color: #3b2fa0; }
+.q-timer.soon { background: #fde7e7; color: var(--bad); }
+.c-timer { flex-direction: row; align-items: center; justify-content: space-between; gap: .6rem; }
+.c-timer select { min-width: 10rem; }
+.vote-send { width: 100%; margin-top: .9rem; }
+.vote-send[hidden] { display: none; }
 .live-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .live-kind { font-weight: 700; color: #6a4ce2; text-transform: uppercase; letter-spacing: .06em; font-size: .95rem; }
 .live-title { font-size: clamp(1.8rem, 3.4vw, 3rem); line-height: 1.2; margin: .3rem 0 1.2rem; color: #191919; }

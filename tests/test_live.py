@@ -35,30 +35,71 @@ def test_opposites_and_typos():
         assert merged(a, b), (a, b)
 
 
+def _refused(fn, *args):
+    try:
+        fn(*args)
+    except ValueError as exc:
+        return str(exc)
+    raise AssertionError(f"accepted: {args}")
+
+
 def test_store_vote_and_limits():
     store = LiveStore()
     r = store.start(1, "vote", "Pick one", ["A", "B", " ", "C"])
     assert [o["label"] for o in r["options"]] == ["A", "B", "C"]
+    assert r["seconds"] == 0 and r["ends_at"] is None and r["open"] and not r["time_up"]
     store.vote(1, r["id"], "a@x", 0)
-    store.vote(1, r["id"], "a@x", 2)  # changing a vote replaces it
+    assert _refused(store.vote, 1, r["id"], "a@x", 2) == "You have already answered."  # a vote is final
     r = store.vote(1, r["id"], "b@x", 2)
-    assert [o["count"] for o in r["options"]] == [0, 0, 2] and r["people"] == 2
+    assert [o["count"] for o in r["options"]] == [1, 0, 1] and r["people"] == 2
+    assert store.for_student(1, "a@x")["activity"]["mine"] == 0
     store.update(1, open=False)
-    try:
-        store.vote(1, r["id"], "c@x", 0)
-        raise AssertionError("closed vote accepted")
-    except ValueError:
-        pass
+    assert _refused(store.vote, 1, r["id"], "c@x", 0) == "Answers are closed."
+    store.update(1, open=True)  # reopening doesn't let anyone answer twice
+    assert _refused(store.vote, 1, r["id"], "a@x", 1) == "You have already answered."
+    store.vote(1, r["id"], "c@x", 1)
+
     t = store.start(1, "text", "One word", [])
-    for i in range(3):
-        store.answer(1, t["id"], "a@x", f"word {i}")
-    try:
-        store.answer(1, t["id"], "a@x", "too many")
-        raise AssertionError("fourth answer accepted")
-    except ValueError:
-        pass
+    store.answer(1, t["id"], "a@x", "word")
+    assert _refused(store.answer, 1, t["id"], "a@x", "another") == "You have already answered."
+    store.answer(1, t["id"], "b@x", "Word!")
+    assert store.for_student(1, "a@x")["activity"]["mine"] == "word"
+    assert store.for_student(1, "z@x")["activity"]["mine"] is None
+    assert store.results(1)["groups"] == [{"text": "word", "count": 2}]
     store.end_session(1)
     assert store.for_student(1, "a@x") == {"ended": True}
+
+
+def test_store_time_limit(monkeypatch):
+    import app.live as live
+    clock = [1000.0]
+    monkeypatch.setattr(live.time, "time", lambda: clock[0])
+    store = LiveStore()
+    for bad in (1, 4, 601):
+        assert _refused(store.start, 1, "vote", "", ["A", "B"], "bar", bad) == "A time limit is 5 seconds to 10 minutes."
+    r = store.start(1, "vote", "", ["A", "B"], "bar", 30)
+    assert r["seconds"] == 30 and r["ends_at"] == 1030.0 and r["now"] == 1000.0 and r["open"]
+    clock[0] = 1029.0
+    store.vote(1, r["id"], "a@x", 0)
+    clock[0] = 1030.0                       # time is up: closed without anyone pressing a button
+    view = store.for_student(1, "b@x")["activity"]
+    assert not view["open"] and view["time_up"]
+    assert store.results(1)["time_up"] and not store.results(1)["open"]
+    assert _refused(store.vote, 1, r["id"], "b@x", 1) == "Time's up."
+    # Reopening by hand drops the time limit; students who answered stay answered.
+    r = store.update(1, open=True)
+    assert r["open"] and r["ends_at"] is None and not r["time_up"]
+    clock[0] = 5000.0
+    store.vote(1, r["id"], "b@x", 1)
+    assert _refused(store.vote, 1, r["id"], "a@x", 1) == "You have already answered."
+    # Stopping early also drops it, so the question shows as stopped, not timed out.
+    t = store.start(1, "text", "", [], "bar", 10)
+    r = store.update(1, open=False)
+    assert not r["open"] and not r["time_up"] and r["ends_at"] is None
+    # A chart switch doesn't touch the timer.
+    v = store.start(1, "vote", "", ["A", "B"], "bar", 60)
+    assert store.update(1, chart="pie")["ends_at"] == v["ends_at"]
+    assert t["seconds"] == 10
 
 
 def test_live_flow(app):  # noqa: F811
@@ -86,6 +127,8 @@ def test_live_flow(app):  # noqa: F811
             assert view["options"] == ["Red", "Blue"] and view["mine"] is None
             sh = {"X-CSRF-Token": re.search(r'data-csrf="([^"]+)"', s.get(join).text).group(1)}
             assert s.post(join + "/vote", headers=sh, data={"activity": act["id"], "option": 1}).json()["activity"]["mine"] == 1
+            again = s.post(join + "/vote", headers=sh, data={"activity": act["id"], "option": 0})
+            assert again.status_code == 400 and "already answered" in again.text
             res = t.get(f"/attendance/sessions/{sid}/live").json()["activity"]
             assert [o["count"] for o in res["options"]] == [0, 1]
             assert STUDENT not in str(res)  # the screen is anonymous
@@ -94,10 +137,23 @@ def test_live_flow(app):  # noqa: F811
             r = t.post(f"/attendance/sessions/{sid}/live", headers=h, data={"kind": "text", "question": ""})
             assert r.status_code == 200 and r.json()["activity"]["question"] == ""
             act = r.json()["activity"]
-            s.post(join + "/answer", headers=sh, data={"activity": act["id"], "text": "Voltage"})
-            s.post(join + "/answer", headers=sh, data={"activity": act["id"], "text": "voltage!"})
+            mine = s.post(join + "/answer", headers=sh, data={"activity": act["id"], "text": "Voltage"}).json()
+            assert mine["activity"]["mine"] == "Voltage"
+            assert s.post(join + "/answer", headers=sh, data={"activity": act["id"], "text": "voltage!"}).status_code == 400
             res = t.get(f"/attendance/sessions/{sid}/live").json()["activity"]
-            assert res["groups"] == [{"text": "Voltage", "count": 2}]
+            assert res["groups"] == [{"text": "Voltage", "count": 1}] and res["people"] == 1
+
+            # A time limit: given in seconds, refused when out of range or not a number.
+            for bad in ("3", "601", "abc", "-5"):
+                r = t.post(f"/attendance/sessions/{sid}/live", headers=h, data={"kind": "text", "seconds": bad})
+                assert r.status_code == 400, bad
+            act = t.post(f"/attendance/sessions/{sid}/live", headers=h,
+                         data={"kind": "vote", "option": ["A", "B"], "seconds": "20"}).json()["activity"]
+            assert act["seconds"] == 20 and round(act["ends_at"] - act["now"]) == 20
+            view = s.get(join + "/poll").json()["activity"]
+            assert view["open"] and round(view["ends_at"] - view["now"]) <= 20
+            reopened = t.post(f"/attendance/sessions/{sid}/live/open", headers=h).json()["activity"]
+            assert reopened["ends_at"] is None and reopened["open"]
 
             # Students can't drive the teacher controls.
             assert s.post(f"/attendance/sessions/{sid}/live/stop", headers=sh).status_code == 403

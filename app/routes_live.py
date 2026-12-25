@@ -1,6 +1,6 @@
 """Live votes and short answers: teacher controls and the student answer page.
 
-Nothing is recorded; see live.py.
+Nothing is recorded; see live.py. Each student answers once; a question may have a time limit.
 """
 
 import io
@@ -51,9 +51,12 @@ async def live_start(request: Request, session_id: int, user: dict = Depends(req
     if sess.is_closed:
         raise HTTPException(400, "This session is closed.")
     try:
+        seconds = str(form.get("seconds") or "0").strip()
+        if not seconds.isdigit():
+            raise ValueError("A time limit is 5 seconds to 10 minutes.")
         results = svc(request).live.start(
             session_id, str(form.get("kind", "")), str(form.get("question", "")),
-            [str(o) for o in form.getlist("option")], str(form.get("chart", "bar")),
+            [str(o) for o in form.getlist("option")], str(form.get("chart", "bar")), int(seconds),
         )
     except ValueError as exc:
         raise _error(request, exc)
