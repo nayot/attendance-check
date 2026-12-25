@@ -2,13 +2,15 @@
 
 ## 25.12.2026 (OpenBot Code Desk)
 
-- **0.4.0 pushed to `main` and `dev` (tag v0.4.0), not deployed.** Ask the class: one answer per student (vote =
+- **0.4.0 deployed on eng-ai** (25.12.2026 16:58, by OpenBot Tech Support on Nayot's word; healthy, footer
+  v0.4.0). Rollback image `attendance-check:pre-0.4.0`; 0.3.0 source backup in the home folder on eng-ai.
+- **0.4.0 pushed to `main` and `dev` (tag v0.4.0).** Ask the class: one answer per student (vote =
   tap + **Send**, then locked; one short answer instead of up to 3), and an optional time limit per question
   (10 s – 5 min, countdown on the screen and phones, closes by itself; Reopen drops the limit). No database change.
 - Checked: pytest (28) and a headless-browser run of teacher screen + two phones. Not yet seen on a real projector
   or real phones on campus Wi-Fi.
-- Deploy as below. A restart clears any running question or break, so not during class. No GitHub release page was
-  made for v0.4.0 (only the tag).
+- A restart clears any running question or break, so deploy outside class. No GitHub release page was made for
+  v0.4.0 (only the tag).
 
 ## 27.11.2026
 
